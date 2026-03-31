@@ -41,10 +41,10 @@ export default function PlayerAnalytics() {
           <div className="card-body">
             <div className="bar-chart" style={{ height: '180px', alignItems: 'flex-end' }}>
               {Object.entries(matchesByStatus).map(([status, count], i) => (
-                <div key={status} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <div key={status} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>{count}</div>
                   <div className="bar-chart-bar" style={{ height: `${Math.max(count * 40, 20)}px`, animationDelay: `${i * 0.15}s` }} />
-                  <div className="bar-chart-label">{status.replace('_', ' ')}</div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>{count}</div>
+                  <div className="bar-chart-label" style={{ marginTop: '6px' }}>{status.replace('_', ' ')}</div>
                 </div>
               ))}
               {Object.keys(matchesByStatus).length === 0 && <div className="empty-state" style={{ padding: '20px' }}><p>No match data</p></div>}
@@ -61,7 +61,7 @@ export default function PlayerAnalytics() {
                   <thead><tr><th>Team</th><th>Role</th><th>Bid</th></tr></thead>
                   <tbody>
                     {data.teams.map((t, i) => (
-                      <tr key={i}><td>#{t.teamId}</td><td>{t.role || '—'}</td><td>{formatCurrency(t.bidAmount)}</td></tr>
+                      <tr key={i}><td style={{ fontWeight: 600 }}>{t.teamName || `Team #${t.teamId}`}</td><td>{t.role || '—'}</td><td>{formatCurrency(t.bidAmount)}</td></tr>
                     ))}
                   </tbody>
                 </table>

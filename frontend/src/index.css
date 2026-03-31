@@ -116,6 +116,9 @@ a:hover { color: var(--red-hover); }
 @keyframes growWidth {
   from { width: 0; }
 }
+@keyframes growHeight {
+  from { height: 0 !important; }
+}
 @keyframes drawLine {
   from { stroke-dashoffset: 1000; }
   to { stroke-dashoffset: 0; }
@@ -988,13 +991,13 @@ a:hover { color: var(--red-hover); }
 }
 
 .bar-chart-bar {
-  flex: 1;
   background: var(--red);
   border-radius: 4px 4px 0 0;
   min-width: 24px;
+  width: 100%;
   transition: var(--transition);
   position: relative;
-  animation: growWidth 0.8s ease-out both;
+  animation: growHeight 0.8s ease-out both;
 }
 
 .bar-chart-bar:hover {
@@ -1186,9 +1189,30 @@ a:hover { color: var(--red-hover); }
   color: var(--red);
 }
 
-.rank-1 { color: var(--red); }
-.rank-2 { color: var(--black); }
-.rank-3 { color: var(--gray-text); }
+.rank-1 { color: #000000; font-weight: 900; font-size: 1.15rem; }
+.rank-2 { color: #1A1A1A; font-weight: 800; font-size: 1.05rem; }
+.rank-3 { color: #333333; font-weight: 700; }
+
+/* ─── PLAYER HIGHLIGHT — MY TEAM CARD ─── */
+.team-card-mine {
+  border-left: 4px solid var(--red);
+  background: var(--red-light);
+  box-shadow: 0 2px 12px rgba(230, 57, 70, 0.1);
+}
+
+.team-card-mine:hover {
+  box-shadow: 0 6px 20px rgba(230, 57, 70, 0.18);
+}
+
+/* ─── PLAYER HIGHLIGHT — MY MATCH CARD ─── */
+.match-card.match-card-mine {
+  border-left: 4px solid var(--red);
+  background: var(--red-light);
+}
+
+.match-card.match-card-mine:hover {
+  box-shadow: 0 4px 16px rgba(230, 57, 70, 0.15);
+}
 
 /* ─── MATCH CARD ─── */
 .match-card {

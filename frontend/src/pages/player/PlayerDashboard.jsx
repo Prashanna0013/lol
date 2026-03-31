@@ -44,10 +44,10 @@ export default function PlayerDashboard() {
           <div className="card-body">
             <div className="table-container">
               <table className="data-table">
-                <thead><tr><th>Team ID</th><th>Role</th><th>Bid Amount</th></tr></thead>
+                <thead><tr><th>Team</th><th>Role</th><th>Bid Amount</th></tr></thead>
                 <tbody>
                   {stats.teams.map((t, i) => (
-                    <tr key={i}><td>#{t.teamId}</td><td>{t.role || '—'}</td><td>{formatCurrency(t.bidAmount)}</td></tr>
+                    <tr key={i}><td style={{ fontWeight: 600 }}>{t.teamName || `Team #${t.teamId}`}</td><td>{t.role || '—'}</td><td>{formatCurrency(t.bidAmount)}</td></tr>
                   ))}
                 </tbody>
               </table>

@@ -43,7 +43,6 @@ const navItems = {
     { to: '/admin/auctions', icon: 'auction', label: 'Auctions' },
     { to: '/admin/leaderboard', icon: 'leaderboard', label: 'Leaderboard' },
     { to: '/admin/analytics', icon: 'analytics', label: 'Analytics' },
-    { to: '/admin/settings', icon: 'settings', label: 'Settings' },
   ],
 };
 

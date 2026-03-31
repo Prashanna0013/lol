@@ -65,9 +65,8 @@ public class TeamController {
     @PostMapping("/{id}/players")
     public ResponseEntity<TeamPlayer> addPlayerToTeam(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         Long playerId = Long.valueOf(body.get("playerId").toString());
-        Double bidAmount = body.containsKey("bidAmount") ? Double.valueOf(body.get("bidAmount").toString()) : 0.0;
         String role = body.containsKey("role") ? body.get("role").toString() : null;
-        return ResponseEntity.ok(teamService.addPlayerToTeam(id, playerId, bidAmount, role));
+        return ResponseEntity.ok(teamService.addPlayerToTeam(id, playerId, role));
     }
 
     @DeleteMapping("/{id}/players/{playerId}")

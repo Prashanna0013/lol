@@ -12,20 +12,30 @@ export default function PlayerManagement() {
   const [teamPlayers, setTeamPlayers] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
-  const [bidAmount, setBidAmount] = useState(0);
   const [playerRole, setPlayerRole] = useState('');
   const [loading, setLoading] = useState(true);
+  const [ownerBids, setOwnerBids] = useState([]);
 
-  useEffect(() => {
-    api.get(`/teams/owner/${user.userId}`).then(res => {
-      setTeams(res.data);
-      if (res.data.length > 0) {
-        setSelectedTeam(res.data[0]);
-        loadTeamPlayers(res.data[0].id);
+  const loadData = async () => {
+    try {
+      const [teamsRes, bidsRes] = await Promise.all([
+        api.get(`/teams/owner/${user.userId}`),
+        api.get(`/auctions/bidder/${user.userId}`),
+      ]);
+      setTeams(teamsRes.data);
+      setOwnerBids(bidsRes.data);
+      if (teamsRes.data.length > 0) {
+        const team = teamsRes.data[0];
+        setSelectedTeam(team);
+        loadTeamPlayers(team.id);
       }
       setLoading(false);
-    });
-  }, []);
+    } catch {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadData(); }, []);
 
   const loadTeamPlayers = (teamId) => {
     api.get(`/teams/${teamId}/players`).then(res => setTeamPlayers(res.data));
@@ -39,19 +49,39 @@ export default function PlayerManagement() {
     } catch { addToast('Search failed', 'error'); }
   };
 
+  // Check if a player has an approved (WON) bid for the selected team
+  const getPlayerBidStatus = (playerId) => {
+    if (!selectedTeam) return null;
+    const playerBids = ownerBids.filter(b => Number(b.playerId) === Number(playerId) && Number(b.teamId) === Number(selectedTeam.id));
+    const wonBid = playerBids.find(b => b.status === 'WON');
+    const activeBid = playerBids.find(b => b.status === 'ACTIVE');
+    if (wonBid) return { status: 'approved', bid: wonBid };
+    if (activeBid) return { status: 'pending', bid: activeBid };
+    return { status: 'none' };
+  };
+
   const addPlayer = async (player) => {
     if (!selectedTeam) return addToast('Select a team first', 'warning');
+    const bidStatus = getPlayerBidStatus(player.id);
+    if (bidStatus.status !== 'approved') {
+      addToast('Cannot add player — bid must be approved by admin first', 'error');
+      return;
+    }
     try {
-      await api.post(`/teams/${selectedTeam.id}/players`, { playerId: player.id, bidAmount: bidAmount || 0, role: playerRole });
+      await api.post(`/teams/${selectedTeam.id}/players`, { playerId: player.id, role: playerRole });
       addToast(`${player.name} added to ${selectedTeam.name}!`, 'success');
       loadTeamPlayers(selectedTeam.id);
       setSearchResults([]);
       setSearchQuery('');
-      setBidAmount(0);
-      // Refresh team data
-      const res = await api.get(`/teams/owner/${user.userId}`);
-      setTeams(res.data);
-      setSelectedTeam(res.data.find(t => t.id === selectedTeam.id));
+      setPlayerRole('');
+      // Refresh team data and bids
+      const [teamsRes, bidsRes] = await Promise.all([
+        api.get(`/teams/owner/${user.userId}`),
+        api.get(`/auctions/bidder/${user.userId}`),
+      ]);
+      setTeams(teamsRes.data);
+      setOwnerBids(bidsRes.data);
+      setSelectedTeam(teamsRes.data.find(t => t.id === selectedTeam.id));
     } catch (err) {
       addToast(err.response?.data?.message || 'Failed to add player', 'error');
     }
@@ -81,6 +111,7 @@ export default function PlayerManagement() {
             <select className="form-select" value={selectedTeam?.id || ''} onChange={e => {
               const t = teams.find(t => t.id === Number(e.target.value));
               setSelectedTeam(t); if (t) loadTeamPlayers(t.id);
+              setSearchResults([]);
             }}>
               {teams.map(t => <option key={t.id} value={t.id}>{t.name} ({t.sport}) — Budget: {formatCurrency(t.remainingBudget)}</option>)}
             </select>
@@ -103,29 +134,52 @@ export default function PlayerManagement() {
           <div className="card-header"><h3>Search Players</h3></div>
           <div className="card-body">
             <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-              <input className="form-input" placeholder="Search by name or email..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSearch()} />
+              <input className="form-input" placeholder="Search by player name..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSearch()} />
               <button className="btn btn-primary" onClick={handleSearch}>Search</button>
             </div>
-            <div className="form-row">
-              <div className="form-group" style={{ marginBottom: '8px' }}>
-                <input className="form-input" type="number" placeholder="Bid Amount (₹)" value={bidAmount} onChange={e => setBidAmount(Number(e.target.value))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: '8px' }}>
-                <input className="form-input" placeholder="Role (e.g. Batsman)" value={playerRole} onChange={e => setPlayerRole(e.target.value)} />
-              </div>
+            <div className="form-group" style={{ marginBottom: '8px' }}>
+              <input className="form-input" placeholder="Role (e.g. Batsman, Bowler)" value={playerRole} onChange={e => setPlayerRole(e.target.value)} />
             </div>
             {searchResults.length > 0 && (
-              <div style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid #E0E0E0', borderRadius: '8px' }}>
-                {searchResults.map(p => (
-                  <div key={p.id} className="auction-player-row">
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{p.name}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#666' }}>{p.skillLevel} • {p.sport} • Base: {formatCurrency(p.basePrice)}</div>
+              <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E0E0E0', borderRadius: '8px' }}>
+                {searchResults.map(p => {
+                  const bidInfo = getPlayerBidStatus(p.id);
+                  const isApproved = bidInfo.status === 'approved';
+                  const isPending = bidInfo.status === 'pending';
+                  return (
+                    <div key={p.id} className="auction-player-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{ flex: 1, minWidth: '150px' }}>
+                        <div style={{ fontWeight: 600 }}>{p.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#666' }}>{p.skillLevel} • {p.sport} • Base: {formatCurrency(p.basePrice)}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {isApproved && (
+                          <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>✅ Bid Approved • {formatCurrency(bidInfo.bid.amount)}</span>
+                        )}
+                        {isPending && (
+                          <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>⏳ Bid Pending</span>
+                        )}
+                        {bidInfo.status === 'none' && (
+                          <span className="badge badge-gray" style={{ fontSize: '0.7rem' }}>No Bid</span>
+                        )}
+                        <button
+                          className={`btn btn-sm ${isApproved ? 'btn-primary' : 'btn-ghost'}`}
+                          onClick={() => addPlayer(p)}
+                          disabled={!isApproved}
+                          title={!isApproved ? 'Bid must be approved by admin first' : 'Add player to team'}
+                        >
+                          Add
+                        </button>
+                      </div>
                     </div>
-                    <button className="btn btn-sm btn-primary" onClick={() => addPlayer(p)}>Add</button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+            )}
+            {searchResults.length > 0 && !searchResults.some(p => getPlayerBidStatus(p.id).status === 'approved') && (
+              <p style={{ fontSize: '0.8rem', color: '#666', marginTop: '8px' }}>
+                💡 Players can only be added after the admin approves your bid in the Auctions page.
+              </p>
             )}
           </div>
         </div>

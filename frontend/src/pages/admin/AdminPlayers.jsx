@@ -12,7 +12,7 @@ export default function AdminPlayers() {
   const [editForm, setEditForm] = useState({});
 
   useEffect(() => {
-    api.get('/players/all').then(res => { setUsers(res.data); setLoading(false); });
+    api.get('/players/all-with-teams').then(res => { setUsers(res.data); setLoading(false); });
   }, []);
 
   const filtered = users.filter(u =>
@@ -27,7 +27,7 @@ export default function AdminPlayers() {
       await api.put(`/players/${editUser.id}`, editForm);
       addToast('User updated!', 'success');
       setEditUser(null);
-      const res = await api.get('/players/all');
+      const res = await api.get('/players/all-with-teams');
       setUsers(res.data);
     } catch { addToast('Update failed', 'error'); }
   };
@@ -55,7 +55,7 @@ export default function AdminPlayers() {
       <div className="card">
         <div className="table-container">
           <table className="data-table">
-            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Sport</th><th>Skill</th><th>Base Price</th><th>Verified</th><th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Team</th><th>Sport</th><th>Skill</th><th>Base Price</th><th>Verified</th><th>Actions</th></tr></thead>
             <tbody>
               {filtered.map((u, i) => (
                 <tr key={u.id} className={`animate-fade-in stagger-${(i % 8) + 1}`}>
@@ -63,6 +63,7 @@ export default function AdminPlayers() {
                   <td style={{ fontWeight: 600 }}>{u.name}</td>
                   <td style={{ fontSize: '0.82rem' }}>{u.email}</td>
                   <td><span className={`badge ${u.role === 'ADMIN' ? 'badge-dark' : u.role === 'TEAM_OWNER' ? 'badge-warning' : 'badge-red'}`}>{u.role}</span></td>
+                  <td>{u.teamName || '—'}</td>
                   <td>{u.sport || '—'}</td>
                   <td>{u.skillLevel || '—'}</td>
                   <td>{formatCurrency(u.basePrice)}</td>

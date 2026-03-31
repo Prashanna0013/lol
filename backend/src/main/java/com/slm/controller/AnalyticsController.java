@@ -48,7 +48,28 @@ public class AnalyticsController {
         analytics.put("player", player);
 
         List<TeamPlayer> teams = teamService.getPlayerTeams(id);
-        analytics.put("teams", teams);
+        // Enrich team data with team names
+        List<Map<String, Object>> enrichedTeams = new ArrayList<>();
+        List<Long> playerTeamIds = new ArrayList<>();
+        for (TeamPlayer tp : teams) {
+            Map<String, Object> teamData = new HashMap<>();
+            teamData.put("teamId", tp.getTeamId());
+            teamData.put("playerId", tp.getPlayerId());
+            teamData.put("playerName", tp.getPlayerName());
+            teamData.put("bidAmount", tp.getBidAmount());
+            teamData.put("role", tp.getRole());
+            teamData.put("joinedAt", tp.getJoinedAt());
+            try {
+                var team = teamService.getTeamById(tp.getTeamId());
+                teamData.put("teamName", team.getName());
+            } catch (Exception e) {
+                teamData.put("teamName", "Team #" + tp.getTeamId());
+            }
+            enrichedTeams.add(teamData);
+            playerTeamIds.add(tp.getTeamId());
+        }
+        analytics.put("teams", enrichedTeams);
+        analytics.put("playerTeamIds", playerTeamIds);
         analytics.put("teamsJoined", teams.size());
 
         // Gather matches from all teams

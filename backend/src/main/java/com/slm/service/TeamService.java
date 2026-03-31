@@ -1,6 +1,7 @@
 package com.slm.service;
 
 import com.slm.model.*;
+import com.slm.model.enums.AuctionStatus;
 import com.slm.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,11 +14,14 @@ public class TeamService {
     private final TeamRepository teamRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final UserRepository userRepository;
+    private final AuctionBidRepository auctionBidRepository;
 
-    public TeamService(TeamRepository teamRepository, TeamPlayerRepository teamPlayerRepository, UserRepository userRepository) {
+    public TeamService(TeamRepository teamRepository, TeamPlayerRepository teamPlayerRepository,
+                       UserRepository userRepository, AuctionBidRepository auctionBidRepository) {
         this.teamRepository = teamRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.userRepository = userRepository;
+        this.auctionBidRepository = auctionBidRepository;
     }
 
     public List<Team> getAllTeams() {
@@ -66,7 +70,7 @@ public class TeamService {
     }
 
     @Transactional
-    public TeamPlayer addPlayerToTeam(Long teamId, Long playerId, Double bidAmount, String role) {
+    public TeamPlayer addPlayerToTeam(Long teamId, Long playerId, String role) {
         Team team = getTeamById(teamId);
         User player = userRepository.findById(playerId)
                 .orElseThrow(() -> new RuntimeException("Player not found"));
@@ -75,17 +79,29 @@ public class TeamService {
             throw new RuntimeException("Player is already in this team");
         }
 
-        if (bidAmount != null && team.getRemainingBudget() < bidAmount) {
+        // Check if player is already on any team
+        if (teamPlayerRepository.countByPlayerId(playerId) > 0) {
+            throw new RuntimeException("Player is already on another team");
+        }
+
+        // Find an approved (WON) bid for this player + team
+        List<AuctionBid> bids = auctionBidRepository.findByPlayerId(playerId);
+        AuctionBid approvedBid = bids.stream()
+                .filter(b -> b.getTeamId().equals(teamId) && b.getStatus() == AuctionStatus.WON)
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("No approved bid found for this player. The admin must approve your bid first."));
+
+        Double bidAmount = approvedBid.getAmount();
+
+        if (team.getRemainingBudget() < bidAmount) {
             throw new RuntimeException("Insufficient budget. Remaining: " + team.getRemainingBudget());
         }
 
-        TeamPlayer tp = new TeamPlayer(teamId, playerId, player.getName(), bidAmount != null ? bidAmount : 0.0, role);
+        TeamPlayer tp = new TeamPlayer(teamId, playerId, player.getName(), bidAmount, role);
         tp = teamPlayerRepository.save(tp);
 
         team.setPlayerCount((int) teamPlayerRepository.countByTeamId(teamId));
-        if (bidAmount != null) {
-            team.setRemainingBudget(team.getRemainingBudget() - bidAmount);
-        }
+        team.setRemainingBudget(team.getRemainingBudget() - bidAmount);
         teamRepository.save(team);
 
         return tp;
